@@ -2,9 +2,8 @@
 <html lang="es">
 <head>
     <meta charset="UTF-8">
-    <!-- BLOQUEO DE ZOOM EN MÓVILES -->
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>POPOSKYCRAFT - v1.1 (Mobile Ready)</title>
+    <title>POPOSKYCRAFT - v1.2 (Global Leaderboard)</title>
     <style>
         body { 
             background-color: #111214; display: flex; flex-direction: column;
@@ -40,7 +39,6 @@
         .sb-empty { text-align: center; color: #555; font-style: italic; margin-top: 20px; }
 
         #game-container { position: relative; max-width: 100%; }
-        /* El canvas se adapta si la pantalla es menor a 400px */
         canvas { 
             image-rendering: pixelated; border: 4px solid #1c1c1e; box-shadow: 0 0 30px rgba(0,0,0,0.8); background-color: #5c6370; display: block; cursor: crosshair; max-width: 100%; height: auto;
         }
@@ -57,6 +55,8 @@
         #player-name { padding: 8px; background: #222; border: 2px solid #0ff; color: #0ff; font-family: 'Courier New', monospace; font-size: 16px; width: 80%; max-width: 200px; text-align: center; margin-bottom: 10px;}
         
         .action-btn { background: #0ff; color: #000; border: none; padding: 10px 20px; font-family: 'Courier New', monospace; font-weight: bold; cursor: pointer; transition: 0.2s; margin-top: 10px;}
+        .action-btn:hover { background: #fff; }
+        .action-btn:disabled { background: #555; color: #888; cursor: not-allowed; border-color: #333; }
         
         #credits-screen h2 { color: #0ff; font-size: 26px; text-shadow: 0 0 10px #0ff; margin-top: 0;}
         .credit-line { color: #fff; margin: 8px 0; font-size: 14px;}
@@ -74,10 +74,8 @@
         #level-indicator { color: #0ff; }
         #timer-display { color: #f9a602; }
 
-        /* --- SISTEMA DE CONTROLES MÓVILES --- */
         #mobile-controls {
-            display: none; /* Oculto en PC */
-            width: 100%; max-width: 400px; margin-top: 15px;
+            display: none; width: 100%; max-width: 400px; margin-top: 15px;
             grid-template-columns: repeat(4, 1fr);
             grid-template-rows: repeat(3, 50px);
             gap: 5px;
@@ -88,23 +86,20 @@
         }
         .m-btn:active { background-color: #0ff; color: #000; border-color: #0ff; }
         
-        /* Posicionamiento del D-PAD en la cuadrícula */
         #btn-up { grid-column: 2; grid-row: 1; }
         #btn-left { grid-column: 1; grid-row: 2; }
         #btn-down { grid-column: 2; grid-row: 2; }
         #btn-right { grid-column: 3; grid-row: 2; }
         
-        /* Botones de acción (Soga y Reinicio) */
         #btn-pull { grid-column: 4; grid-row: 1; background-color: #8b4513; border-color: #a0522d;}
         #btn-pull:active { background-color: #f9a602; }
         #btn-reset { grid-column: 4; grid-row: 2; background-color: #800000; border-color: #a00000; font-size: 14px;}
 
-        /* ADAPTACIÓN PARA CELULARES */
         @media (max-width: 768px) {
             #app-wrapper { flex-direction: column; align-items: center; }
             #side-panel { width: 100%; box-sizing: border-box; }
-            #ui { display: none; } /* Ocultamos los textos de teclado de PC */
-            #mobile-controls { display: grid; } /* Mostramos el mando táctil */
+            #ui { display: none; }
+            #mobile-controls { display: grid; }
         }
     </style>
 </head>
@@ -112,7 +107,7 @@
 
     <div id="game-banner">
         <h1>POPOSKYCRAFT</h1>
-        <p>Prototipo Experimental v1.1</p>
+        <p>Prototipo Experimental v1.2 - Global Net</p>
         <div class="links-container">
             <a href="https://solo.to/goplayer" target="_blank" class="website-link">Sitio Web Oficial</a>
             <a href="https://sites.google.com/view/bry-free/prototipe?authuser=3" target="_blank" class="website-link">Otros Programas</a>
@@ -148,7 +143,7 @@
                     <div id="final-time">Tiempo: 00:00.00</div>
                     <input type="text" id="player-name" placeholder="TU NOMBRE AQUÍ" maxlength="10" autocomplete="off">
                     <br>
-                    <button class="action-btn" onclick="saveScore()">REGISTRAR TIEMPO</button>
+                    <button id="save-btn-action" class="action-btn" onclick="window.saveScore()">REGISTRAR TIEMPO</button>
                 </div>
 
                 <div id="credits-screen">
@@ -167,7 +162,6 @@
                 </div>
             </div>
             
-            <!-- NUEVO MANDO PARA MÓVILES -->
             <div id="mobile-controls">
                 <div id="btn-up" class="m-btn">▲</div>
                 <div id="btn-left" class="m-btn">◀</div>
@@ -185,11 +179,33 @@
 
         <div id="side-panel">
             <h3>RÉCORDS GLOBALES</h3>
-            <div id="side-leaderboard-list"></div>
+            <div id="side-leaderboard-list">
+                <div class="sb-empty">Conectando al servidor...</div>
+            </div>
         </div>
     </div>
 
-    <script>
+    <!-- TIPO MODULE: Necesario para importar Firebase directamente desde la web -->
+    <script type="module">
+        // Importaciones de Firebase v10
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+        import { getFirestore, collection, addDoc, query, orderBy, limit, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+        // Tus llaves exactas
+        const firebaseConfig = {
+            apiKey: "AIzaSyAfO7M9UANfm0MXoRDRSDtB845BtqIul7o",
+            authDomain: "poposkycraft-db.firebaseapp.com",
+            projectId: "poposkycraft-db",
+            storageBucket: "poposkycraft-db.firebasestorage.app",
+            messagingSenderId: "884934447594",
+            appId: "1:884934447594:web:747dd3eff8a0d948e8e293",
+            measurementId: "G-YJ3FYYGJ91"
+        };
+
+        // Inicializar Firebase y la Base de Datos (Firestore)
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+
         const canvas = document.getElementById('gameCanvas');
         const ctx = canvas.getContext('2d');
         const levelText = document.getElementById('level-indicator');
@@ -205,6 +221,7 @@
         const finalTimeText = document.getElementById('final-time');
         const playerNameInput = document.getElementById('player-name');
         const sideLeaderboardList = document.getElementById('side-leaderboard-list');
+        const saveBtnAction = document.getElementById('save-btn-action');
         
         const GRID_SIZE = 10;
         const TILE_SIZE = 16; 
@@ -217,9 +234,7 @@
             player: createPlayerSpritesheet()
         };
 
-        const REWARDS = [
-            "ESPADA LÓGICA", "CASCO TÁCTICO", "ESCUDO DE BRONCE", "BOTAS PESADAS", "AMULETO DE CÓDIGO"
-        ];
+        const REWARDS = ["ESPADA LÓGICA", "CASCO TÁCTICO", "ESCUDO DE BRONCE", "BOTAS PESADAS", "AMULETO DE CÓDIGO"];
 
         const LEVELS = [
             [ [1,1,1,1,1,1,1,1,1,1],[1,0,0,0,0,0,0,0,0,1],[1,0,0,0,0,0,0,0,0,1],[1,0,2,0,4,0,0,3,0,1],[1,0,0,5,5,5,0,0,0,1],[1,0,0,0,0,0,0,0,0,1],[1,0,0,0,0,0,0,0,0,1],[1,0,0,0,0,0,0,0,0,1],[1,0,0,0,0,0,0,0,0,1],[1,1,1,1,1,1,1,1,1,1] ],
@@ -254,20 +269,30 @@
         let isDrawing = false;
         const brushNames = ["Suelo (0)", "Pared (1)", "Jugador (2)", "Meta (3)", "Caja (4)", "Enemigo (5)"];
 
-        function updateSideLeaderboard() {
-            let scores = JSON.parse(localStorage.getItem('poposkycraft_scores')) || [];
-            sideLeaderboardList.innerHTML = '';
-            
-            if(scores.length === 0) {
-                sideLeaderboardList.innerHTML = '<div class="sb-empty">Sin registros. ¡Sé el primero!</div>';
-                return;
-            }
-            
-            scores.forEach((score, index) => {
-                let div = document.createElement('div');
-                div.className = 'sb-entry';
-                div.innerHTML = `<span>#${index + 1} ${score.name}</span> <span>${formatTime(score.time)}</span>`;
-                sideLeaderboardList.appendChild(div);
+        // --- SISTEMA DE CLASIFICATORIA GLOBAL (FIREBASE) ---
+        function initGlobalLeaderboard() {
+            // Escucha activa: Cada vez que alguien guarde, esta lista se actualiza sola para todos
+            const q = query(collection(db, "leaderboard"), orderBy("time", "asc"), limit(5));
+            onSnapshot(q, (snapshot) => {
+                sideLeaderboardList.innerHTML = '';
+                
+                if (snapshot.empty) {
+                    sideLeaderboardList.innerHTML = '<div class="sb-empty">Sin registros globales. ¡Haz historia!</div>';
+                    return;
+                }
+                
+                let index = 1;
+                snapshot.forEach((doc) => {
+                    let score = doc.data();
+                    let div = document.createElement('div');
+                    div.className = 'sb-entry';
+                    div.innerHTML = `<span>#${index} ${score.name}</span> <span>${formatTime(score.time)}</span>`;
+                    sideLeaderboardList.appendChild(div);
+                    index++;
+                });
+            }, (error) => {
+                console.error("Error leyendo Firebase:", error);
+                sideLeaderboardList.innerHTML = '<div class="sb-empty" style="color:#e24a4a;">Error de conexión. Revisa las reglas de Firestore.</div>';
             });
         }
 
@@ -304,19 +329,31 @@
             victoryScreen.style.display = 'flex';
         }
 
-        function saveScore() {
+        // GUARDADO GLOBAL EN FIREBASE (Se expone al window para que el botón HTML lo encuentre)
+        window.saveScore = async function() {
             let name = playerNameInput.value.trim().toUpperCase();
             if(name === "") name = "ANÓNIMO";
             
-            let scores = JSON.parse(localStorage.getItem('poposkycraft_scores')) || [];
-            scores.push({ name: name, time: elapsedTime });
-            scores.sort((a, b) => a.time - b.time);
-            scores = scores.slice(0, 5); 
-            localStorage.setItem('poposkycraft_scores', JSON.stringify(scores));
-            
-            updateSideLeaderboard(); 
-            victoryScreen.style.display = 'none';
-            creditsScreen.style.display = 'flex';
+            saveBtnAction.innerText = "GUARDANDO...";
+            saveBtnAction.disabled = true;
+
+            try {
+                // Inyectamos el documento directamente a la colección "leaderboard"
+                await addDoc(collection(db, "leaderboard"), {
+                    name: name,
+                    time: elapsedTime,
+                    timestamp: Date.now()
+                });
+                
+                // Si tuvo éxito, pasamos a los créditos
+                victoryScreen.style.display = 'none';
+                creditsScreen.style.display = 'flex';
+            } catch (e) {
+                console.error("Error al guardar en Firebase: ", e);
+                alert("Error de red al guardar el tiempo. Asegúrate de haber puesto Firestore en Modo Prueba.");
+                saveBtnAction.innerText = "REINTENTAR";
+                saveBtnAction.disabled = false;
+            }
         }
 
         function initLevel() {
@@ -472,7 +509,6 @@
             ctx.drawImage(assets.player, spriteX, spriteY * TILE_SIZE, TILE_SIZE, TILE_SIZE, p.x * FINAL_TILE, p.y * FINAL_TILE, FINAL_TILE, FINAL_TILE);
         }
 
-        // Eventos del Teclado
         window.addEventListener('keydown', (e) => {
             if(gameState.gameFinished) return;
             
@@ -499,7 +535,6 @@
             }
         });
 
-        // --- ENLACE DE EVENTOS TÁCTILES PARA EL MANDO MÓVIL ---
         function attachTouchEvents() {
             const btnMap = {
                 'btn-up': () => moveEntity(0, -1),
@@ -512,9 +547,7 @@
 
             for (let [id, action] of Object.entries(btnMap)) {
                 let btn = document.getElementById(id);
-                // Prevenir el comportamiento por defecto (scroll/zoom) en móviles
                 btn.addEventListener('touchstart', (e) => { e.preventDefault(); action(); }, {passive: false});
-                // Soporte para hacer click con el ratón si se redimensiona el navegador en PC
                 btn.addEventListener('mousedown', (e) => { e.preventDefault(); action(); });
             }
         }
@@ -528,7 +561,6 @@
             if (!isEditorMode) return;
             const rect = canvas.getBoundingClientRect();
             
-            // Soporte para toques en el editor en móvil
             let clientX = e.clientX;
             let clientY = e.clientY;
             if (e.touches && e.touches.length > 0) {
@@ -539,7 +571,6 @@
             const x = clientX - rect.left; 
             const y = clientY - rect.top;
             
-            // Ajuste por si el canvas está escalado por CSS
             const scaleX = canvas.width / rect.width;
             const scaleY = canvas.height / rect.height;
             
@@ -553,7 +584,6 @@
             }
         }
 
-        // Soportar toques en el editor
         canvas.addEventListener('mousedown', (e) => { isDrawing = true; paintGrid(e); });
         canvas.addEventListener('mousemove', (e) => { if (isDrawing) paintGrid(e); });
         window.addEventListener('mouseup', () => { isDrawing = false; });
@@ -603,9 +633,9 @@
             return c.toDataURL(); 
         }
 
-        // Inicializar
-        updateSideLeaderboard();
-        attachTouchEvents(); // Activar los controles táctiles
+        // Arrancamos todo
+        initGlobalLeaderboard();
+        attachTouchEvents(); 
         
         requestAnimationFrame((timeStamp) => {
             lastFrameTime = timeStamp;
