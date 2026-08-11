@@ -252,8 +252,19 @@
             [ [1,1,1,1,1,1,1,1,1,1],[1,0,0,0,0,0,0,0,0,1],[1,0,1,1,1,3,1,1,0,1],[1,0,1,5,0,0,0,1,0,1],[1,0,1,0,5,5,0,1,0,1],[1,0,0,0,0,4,0,1,0,1],[1,0,1,1,1,2,1,1,0,1],[1,0,0,0,0,0,0,0,0,1],[1,0,0,0,0,0,0,0,0,1],[1,1,1,1,1,1,1,1,1,1] ]
         ];
 
-        // El Nivel Secreto de dificultad extrema
-        const EXTREME_LEVEL = [ [1,1,1,1,1,1,1,1,1,1],[1,3,0,5,0,0,5,0,0,1],[1,1,0,1,1,0,1,1,0,1],[1,5,0,0,0,0,0,5,0,1],[1,0,0,1,1,1,1,0,0,1],[1,0,5,0,4,0,5,0,5,1],[1,0,1,1,1,1,1,0,1,1],[1,2,0,0,0,5,0,0,0,1],[1,1,1,1,1,1,1,1,1,1] ];
+        // El Nivel Secreto de dificultad extrema ajustado para ser funcional
+        const EXTREME_LEVEL = [
+            [1,1,1,1,1,1,1,1,1,1],
+            [1,2,0,0,0,0,0,5,0,1],
+            [1,0,1,1,0,1,1,1,0,1],
+            [1,0,1,0,0,0,0,1,0,1],
+            [1,0,0,0,4,0,0,0,0,1],
+            [1,0,1,0,0,0,0,1,0,1],
+            [1,0,1,1,0,1,1,1,0,1],
+            [1,0,5,0,0,0,5,0,3,1],
+            [1,0,0,0,0,0,0,0,0,1],
+            [1,1,1,1,1,1,1,1,1,1]
+        ];
 
         let gameState = {
             currentLevelIndex: 0, map: [], 
@@ -266,7 +277,7 @@
         
         let elapsedTime = 0;
         let lastFrameTime = performance.now();
-        let isHardcoreMode = false; // Variable para saber si está en el nivel extremo
+        let isHardcoreMode = false; 
         
         function formatTime(ms) {
             let totalSeconds = Math.floor(ms / 1000);
@@ -281,7 +292,7 @@
         let isDrawing = false;
         const brushNames = ["Suelo (0)", "Pared (1)", "Jugador (2)", "Meta (3)", "Caja (4)", "Enemigo (5)"];
 
-        // --- SISTEMA DE CLASIFICATORIA GLOBAL (CON FILTRO DE DUPLICADOS) ---
+        // --- SISTEMA DE CLASIFICATORIA GLOBAL (CON FILTRO DE DUPLICADOS CORREGIDO) ---
         function initGlobalLeaderboard() {
             const q = query(collection(db, "leaderboard"), orderBy("time", "asc"), limit(100));
             onSnapshot(q, (snapshot) => {
@@ -298,15 +309,18 @@
                 snapshot.forEach((doc) => {
                     let score = doc.data();
                     let normalizedName = score.name.trim().toUpperCase();
+                    // Limpiamos la estrella internamente solo para evaluar duplicados
+                    let baseName = normalizedName.replace("⭐", "").trim();
 
-                    // LÓGICA DE DEDUPLICACIÓN: Solo mostramos si el nombre NO está en el Set
-                    if (!seenNames.has(normalizedName)) {
-                        seenNames.add(normalizedName); // Lo marcamos como visto
+                    // LÓGICA DE DEDUPLICACIÓN: Comparamos el nombre limpio
+                    if (!seenNames.has(baseName)) {
+                        seenNames.add(baseName); // Lo marcamos como visto
 
                         let div = document.createElement('div');
                         div.className = 'sb-entry';
                         let colorTexto = (index <= 7) ? "gold" : "#0ff";
                         
+                        // Imprimimos el nombre con su estrella intacta si la tiene
                         div.innerHTML = `<span style="color: ${colorTexto}; font-weight: bold;">#${index} ${score.name}</span> <span>${formatTime(score.time)}</span>`;
                         sideLeaderboardList.appendChild(div);
                         index++;
@@ -670,13 +684,12 @@
             } else if (type === 'box') { 
                 cx.fillStyle = '#da8631'; cx.fillRect(1,1,14,14); cx.fillStyle = '#a36120'; cx.fillRect(3,3,10,10); cx.fillStyle = '#da8631'; cx.fillRect(5,5,6,6); 
             } else if (type === 'enemy') { 
-                // SPRITE ACTUALIZADO: Púas de metal
                 cx.fillStyle = '#1a1a1c'; cx.fillRect(0, 12, 16, 4); 
                 cx.fillStyle = '#7a7a7a'; cx.beginPath(); cx.moveTo(4, 2); cx.lineTo(7, 12); cx.lineTo(1, 12); cx.fill();
                 cx.fillStyle = '#a0a0a0'; cx.beginPath(); cx.moveTo(4, 2); cx.lineTo(5, 12); cx.lineTo(3, 12); cx.fill();
                 cx.fillStyle = '#7a7a7a'; cx.beginPath(); cx.moveTo(12, 2); cx.lineTo(15, 12); cx.lineTo(9, 12); cx.fill();
                 cx.fillStyle = '#a0a0a0'; cx.beginPath(); cx.moveTo(12, 2); cx.lineTo(13, 12); cx.lineTo(11, 12); cx.fill();
-                cx.fillStyle = '#800000'; cx.fillRect(3, 2, 2, 2); cx.fillRect(11, 2, 2, 2); // Sangre en la punta
+                cx.fillStyle = '#800000'; cx.fillRect(3, 2, 2, 2); cx.fillRect(11, 2, 2, 2); 
             }
             return c;
         }
