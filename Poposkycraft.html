@@ -1,0 +1,617 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <!-- BLOQUEO DE ZOOM EN MÓVILES -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>POPOSKYCRAFT - v1.1 (Mobile Ready)</title>
+    <style>
+        body { 
+            background-color: #111214; display: flex; flex-direction: column;
+            align-items: center; min-height: 100vh; 
+            margin: 0; padding-top: 20px; color: #a0a0a0; font-family: 'Courier New', monospace; overflow-x: hidden;
+        }
+        
+        #game-banner {
+            text-align: center; width: 100%; margin-bottom: 15px; padding-bottom: 15px; border-bottom: 2px solid #333; 
+        }
+        #game-banner h1 {
+            font-size: 28px; color: #0ff; margin: 0; text-transform: uppercase; letter-spacing: 3px; font-weight: bold; text-shadow: 2px 2px 0px #000; 
+        }
+        #game-banner p { font-size: 12px; color: #888; margin: 5px 0 10px 0; font-style: italic; }
+        
+        .links-container { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap;}
+        .website-link {
+            display: inline-block; color: #f9a602; text-decoration: none; font-weight: bold; border: 1px solid #f9a602; padding: 4px 10px; border-radius: 4px; transition: 0.2s; font-size: 12px;
+        }
+        .website-link:hover { background-color: #f9a602; color: #111; }
+        
+        #app-wrapper { display: flex; gap: 20px; align-items: flex-start; justify-content: center; max-width: 100%; padding: 0 10px;}
+        #game-section { display: flex; flex-direction: column; align-items: center; max-width: 100%; }
+        
+        #side-panel {
+            width: 220px; background-color: #16171a; border: 4px solid #1c1c1e; padding: 15px; 
+            box-shadow: 0 0 15px rgba(0,0,0,0.5); text-align: left;
+        }
+        #side-panel h3 { color: #4ae24a; border-bottom: 1px solid #333; padding-bottom: 5px; margin-top: 0; font-size: 16px; text-align: center;}
+        #side-leaderboard-list { font-size: 13px; line-height: 1.8; }
+        .sb-entry { display: flex; justify-content: space-between; color: #aaa; border-bottom: 1px dashed #333; padding: 3px 0;}
+        .sb-entry span:first-child { color: #0ff; font-weight: bold; }
+        .sb-empty { text-align: center; color: #555; font-style: italic; margin-top: 20px; }
+
+        #game-container { position: relative; max-width: 100%; }
+        /* El canvas se adapta si la pantalla es menor a 400px */
+        canvas { 
+            image-rendering: pixelated; border: 4px solid #1c1c1e; box-shadow: 0 0 30px rgba(0,0,0,0.8); background-color: #5c6370; display: block; cursor: crosshair; max-width: 100%; height: auto;
+        }
+        
+        #loot-screen, #victory-screen, #credits-screen {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%; background-color: rgba(0, 0, 0, 0.95); display: none; flex-direction: column; justify-content: center; align-items: center; z-index: 100; text-align: center;
+        }
+        
+        #loot-screen h2 { color: #ffe81f; font-size: 32px; text-shadow: 0 0 10px #ffe81f; margin: 0 0 10px 0;}
+        #loot-icon { width: 96px; height: 96px; image-rendering: pixelated; margin-bottom: 15px; }
+        
+        #victory-screen h2 { color: #4ae24a; font-size: 28px; margin: 0 0 10px 0; text-shadow: 0 0 10px #4ae24a;}
+        #final-time { color: #fff; font-size: 20px; font-weight: bold; margin-bottom: 20px; }
+        #player-name { padding: 8px; background: #222; border: 2px solid #0ff; color: #0ff; font-family: 'Courier New', monospace; font-size: 16px; width: 80%; max-width: 200px; text-align: center; margin-bottom: 10px;}
+        
+        .action-btn { background: #0ff; color: #000; border: none; padding: 10px 20px; font-family: 'Courier New', monospace; font-weight: bold; cursor: pointer; transition: 0.2s; margin-top: 10px;}
+        
+        #credits-screen h2 { color: #0ff; font-size: 26px; text-shadow: 0 0 10px #0ff; margin-top: 0;}
+        .credit-line { color: #fff; margin: 8px 0; font-size: 14px;}
+        .credit-title { color: #f9a602; font-size: 12px; margin-bottom: 2px;}
+
+        #editor-ui {
+            position: absolute; top: 10px; left: 10px; background: rgba(0,0,0,0.8); border: 2px solid #0ff; padding: 10px; display: none; color: #fff; pointer-events: none;
+        }
+
+        #ui { margin-top: 15px; text-align: center; width: 420px; max-width: 100%;}
+        kbd { background: #333; padding: 2px 5px; border-radius: 3px; color: #fff; font-size: 11px;}
+        #ui p { margin: 5px 0; font-size: 13px; }
+        
+        #top-hud { display: flex; justify-content: space-between; width: 400px; max-width: 100%; margin-bottom: 5px; font-weight: bold; font-size: 16px; }
+        #level-indicator { color: #0ff; }
+        #timer-display { color: #f9a602; }
+
+        /* --- SISTEMA DE CONTROLES MÓVILES --- */
+        #mobile-controls {
+            display: none; /* Oculto en PC */
+            width: 100%; max-width: 400px; margin-top: 15px;
+            grid-template-columns: repeat(4, 1fr);
+            grid-template-rows: repeat(3, 50px);
+            gap: 5px;
+        }
+        
+        .m-btn {
+            background-color: #222; border: 2px solid #444; color: #fff; font-weight: bold; font-size: 18px; border-radius: 8px; display: flex; justify-content: center; align-items: center; user-select: none;
+        }
+        .m-btn:active { background-color: #0ff; color: #000; border-color: #0ff; }
+        
+        /* Posicionamiento del D-PAD en la cuadrícula */
+        #btn-up { grid-column: 2; grid-row: 1; }
+        #btn-left { grid-column: 1; grid-row: 2; }
+        #btn-down { grid-column: 2; grid-row: 2; }
+        #btn-right { grid-column: 3; grid-row: 2; }
+        
+        /* Botones de acción (Soga y Reinicio) */
+        #btn-pull { grid-column: 4; grid-row: 1; background-color: #8b4513; border-color: #a0522d;}
+        #btn-pull:active { background-color: #f9a602; }
+        #btn-reset { grid-column: 4; grid-row: 2; background-color: #800000; border-color: #a00000; font-size: 14px;}
+
+        /* ADAPTACIÓN PARA CELULARES */
+        @media (max-width: 768px) {
+            #app-wrapper { flex-direction: column; align-items: center; }
+            #side-panel { width: 100%; box-sizing: border-box; }
+            #ui { display: none; } /* Ocultamos los textos de teclado de PC */
+            #mobile-controls { display: grid; } /* Mostramos el mando táctil */
+        }
+    </style>
+</head>
+<body>
+
+    <div id="game-banner">
+        <h1>POPOSKYCRAFT</h1>
+        <p>Prototipo Experimental v1.1</p>
+        <div class="links-container">
+            <a href="https://solo.to/goplayer" target="_blank" class="website-link">Sitio Web Oficial</a>
+            <a href="https://sites.google.com/view/bry-free/prototipe?authuser=3" target="_blank" class="website-link">Otros Programas</a>
+        </div>
+    </div>
+
+    <div id="app-wrapper">
+        <div id="game-section">
+            <div id="top-hud">
+                <div id="level-indicator">NIVEL 1</div>
+                <div id="timer-display">00:00.00</div>
+            </div>
+            
+            <div id="game-container">
+                <canvas id="gameCanvas" width="400" height="400"></canvas>
+                
+                <div id="editor-ui">
+                    <h3 style="margin:0 0 5px 0;color:#0ff;">MODO EDITOR</h3>
+                    <div>Pincel Actual: <span id="brush-lbl" style="color:#f9a602">Pared (1)</span></div>
+                    <div style="font-size:11px; margin-top:5px; color:#aaa;">
+                        0:Suelo 1:Pared 2:Jugador<br>3:Meta 4:Caja 5:Enemigo<br><b>Click</b> pintar. <b>ENTER</b> exportar.
+                    </div>
+                </div>
+                
+                <div id="loot-screen">
+                    <h2>¡RECOMPENSA!</h2>
+                    <img id="loot-icon" src="" alt="Loot Icon">
+                    <p id="loot-text" style="color: #fff; font-size: 18px; font-weight: bold; letter-spacing: 2px; margin: 0;">Ítem Obtenido</p>
+                </div>
+
+                <div id="victory-screen">
+                    <h2>¡SISTEMA SUPERADO!</h2>
+                    <div id="final-time">Tiempo: 00:00.00</div>
+                    <input type="text" id="player-name" placeholder="TU NOMBRE AQUÍ" maxlength="10" autocomplete="off">
+                    <br>
+                    <button class="action-btn" onclick="saveScore()">REGISTRAR TIEMPO</button>
+                </div>
+
+                <div id="credits-screen">
+                    <h2>FIN DEL PROTOTIPO</h2>
+                    <div style="margin: 20px 0;">
+                        <div class="credit-title">- CREADOR Y DESARROLLADOR -</div>
+                        <div class="credit-line">Brian (Poposky Gomez)</div>
+                        <br>
+                        <div class="credit-title">- INSPIRACIÓN -</div>
+                        <div class="credit-line">Joyas tácticas de la era Flash</div>
+                        <br>
+                        <div class="credit-title">- MOTOR GRÁFICO -</div>
+                        <div class="credit-line">Lógica Pura en Vanilla JS</div>
+                    </div>
+                    <button class="action-btn" onclick="location.reload()">REINICIAR SISTEMA</button>
+                </div>
+            </div>
+            
+            <!-- NUEVO MANDO PARA MÓVILES -->
+            <div id="mobile-controls">
+                <div id="btn-up" class="m-btn">▲</div>
+                <div id="btn-left" class="m-btn">◀</div>
+                <div id="btn-down" class="m-btn">▼</div>
+                <div id="btn-right" class="m-btn">▶</div>
+                <div id="btn-pull" class="m-btn">SOGA</div>
+                <div id="btn-reset" class="m-btn">REINICIAR</div>
+            </div>
+
+            <div id="ui">
+                <p>Mover: <kbd>WASD</kbd> | Reiniciar: <kbd>R</kbd> | Tirar Soga: <kbd>F</kbd></p>
+                <p>Editor de Niveles: Presiona <kbd>E</kbd> para activar/desactivar</p>
+            </div>
+        </div>
+
+        <div id="side-panel">
+            <h3>RÉCORDS GLOBALES</h3>
+            <div id="side-leaderboard-list"></div>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const levelText = document.getElementById('level-indicator');
+        const timerDisplay = document.getElementById('timer-display');
+        const lootScreen = document.getElementById('loot-screen');
+        const lootText = document.getElementById('loot-text');
+        const lootIcon = document.getElementById('loot-icon');
+        const editorUi = document.getElementById('editor-ui');
+        const brushLbl = document.getElementById('brush-lbl');
+        
+        const victoryScreen = document.getElementById('victory-screen');
+        const creditsScreen = document.getElementById('credits-screen');
+        const finalTimeText = document.getElementById('final-time');
+        const playerNameInput = document.getElementById('player-name');
+        const sideLeaderboardList = document.getElementById('side-leaderboard-list');
+        
+        const GRID_SIZE = 10;
+        const TILE_SIZE = 16; 
+        const SCALE = 2.5;    
+        const FINAL_TILE = TILE_SIZE * SCALE;
+
+        const assets = {
+            wall: createStaticSprite('wall'), goal: createStaticSprite('goal'),
+            box: createStaticSprite('box'), enemy: createStaticSprite('enemy'),
+            player: createPlayerSpritesheet()
+        };
+
+        const REWARDS = [
+            "ESPADA LÓGICA", "CASCO TÁCTICO", "ESCUDO DE BRONCE", "BOTAS PESADAS", "AMULETO DE CÓDIGO"
+        ];
+
+        const LEVELS = [
+            [ [1,1,1,1,1,1,1,1,1,1],[1,0,0,0,0,0,0,0,0,1],[1,0,0,0,0,0,0,0,0,1],[1,0,2,0,4,0,0,3,0,1],[1,0,0,5,5,5,0,0,0,1],[1,0,0,0,0,0,0,0,0,1],[1,0,0,0,0,0,0,0,0,1],[1,0,0,0,0,0,0,0,0,1],[1,0,0,0,0,0,0,0,0,1],[1,1,1,1,1,1,1,1,1,1] ],
+            [ [1,1,1,1,1,1,1,1,1,1],[1,0,0,0,0,0,0,0,0,1],[1,0,1,1,1,1,1,0,0,1],[1,0,1,3,0,0,1,0,0,1],[1,0,1,0,5,0,1,0,0,1],[1,0,1,0,4,0,1,0,0,1],[1,0,0,0,0,2,0,0,0,1],[1,0,0,0,0,0,0,0,0,1],[1,0,0,0,0,0,0,0,0,1],[1,1,1,1,1,1,1,1,1,1] ],
+            [ [1,1,1,1,1,1,1,1,1,1],[1,0,0,0,0,0,0,0,0,1],[1,0,1,1,1,1,1,1,0,1],[1,0,1,3,0,0,0,1,0,1],[1,0,1,0,0,0,0,1,0,1],[1,0,1,0,0,2,0,1,0,1],[1,0,1,1,1,4,1,1,0,1],[1,0,0,0,0,1,0,0,0,1],[1,0,0,0,0,0,0,0,0,1],[1,1,1,1,1,1,1,1,1,1] ],
+            [ [1,1,1,1,1,1,1,1,1,1],[1,0,0,0,0,0,0,0,0,1],[1,0,1,1,1,1,1,1,0,1],[1,0,1,3,0,0,0,1,0,1],[1,0,1,1,0,0,0,1,0,1],[1,0,0,0,0,0,4,2,0,1],[1,0,1,1,1,1,1,1,0,1],[1,0,0,0,0,0,0,0,0,1],[1,0,0,0,0,0,0,0,0,1],[1,1,1,1,1,1,1,1,1,1] ],
+            [ [1,1,1,1,1,1,1,1,1,1],[1,0,0,0,0,0,0,0,0,1],[1,0,1,1,1,3,1,1,0,1],[1,0,1,5,0,0,0,1,0,1],[1,0,1,0,5,5,0,1,0,1],[1,0,0,0,0,4,0,1,0,1],[1,0,1,1,1,2,1,1,0,1],[1,0,0,0,0,0,0,0,0,1],[1,0,0,0,0,0,0,0,0,1],[1,1,1,1,1,1,1,1,1,1] ]
+        ];
+
+        let gameState = {
+            currentLevelIndex: 0, map: [], 
+            player: { x: 0, y: 0, dir: 'down', frame: 0, isMoving: false },
+            box: { x: 0, y: 0 },
+            levelComplete: false, animationTimer: 0,
+            ropeAnim: { active: false, timer: 0, targetX: 0, targetY: 0 },
+            gameFinished: false 
+        };
+        
+        let elapsedTime = 0;
+        let lastFrameTime = performance.now();
+        
+        function formatTime(ms) {
+            let totalSeconds = Math.floor(ms / 1000);
+            let minutes = Math.floor(totalSeconds / 60);
+            let seconds = totalSeconds % 60;
+            let milliseconds = Math.floor((ms % 1000) / 10);
+            return `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}.${milliseconds.toString().padStart(2, '0')}`;
+        }
+
+        let isEditorMode = false;
+        let currentBrush = 1; 
+        let isDrawing = false;
+        const brushNames = ["Suelo (0)", "Pared (1)", "Jugador (2)", "Meta (3)", "Caja (4)", "Enemigo (5)"];
+
+        function updateSideLeaderboard() {
+            let scores = JSON.parse(localStorage.getItem('poposkycraft_scores')) || [];
+            sideLeaderboardList.innerHTML = '';
+            
+            if(scores.length === 0) {
+                sideLeaderboardList.innerHTML = '<div class="sb-empty">Sin registros. ¡Sé el primero!</div>';
+                return;
+            }
+            
+            scores.forEach((score, index) => {
+                let div = document.createElement('div');
+                div.className = 'sb-entry';
+                div.innerHTML = `<span>#${index + 1} ${score.name}</span> <span>${formatTime(score.time)}</span>`;
+                sideLeaderboardList.appendChild(div);
+            });
+        }
+
+        function playSound(type) {
+            try {
+                let actx = new (window.AudioContext || window.webkitAudioContext)();
+                let osc = actx.createOscillator(); let gain = actx.createGain();
+                osc.connect(gain); gain.connect(actx.destination);
+                
+                if(type === 'reward') {
+                    osc.type = 'square'; osc.frequency.setValueAtTime(440, actx.currentTime);
+                    osc.frequency.exponentialRampToValueAtTime(880, actx.currentTime + 0.1);
+                    gain.gain.setValueAtTime(0.1, actx.currentTime); gain.gain.exponentialRampToValueAtTime(0.01, actx.currentTime + 0.3);
+                    osc.start(); osc.stop(actx.currentTime + 0.4);
+                } else if(type === 'death') {
+                    osc.type = 'sawtooth'; osc.frequency.setValueAtTime(150, actx.currentTime);
+                    osc.frequency.exponentialRampToValueAtTime(40, actx.currentTime + 0.2);
+                    gain.gain.setValueAtTime(0.1, actx.currentTime); gain.gain.exponentialRampToValueAtTime(0.01, actx.currentTime + 0.2);
+                    osc.start(); osc.stop(actx.currentTime + 0.25);
+                } else if(type === 'rope') {
+                    osc.type = 'triangle'; osc.frequency.setValueAtTime(600, actx.currentTime);
+                    osc.frequency.linearRampToValueAtTime(300, actx.currentTime + 0.1);
+                    gain.gain.setValueAtTime(0.05, actx.currentTime); gain.gain.linearRampToValueAtTime(0.01, actx.currentTime + 0.1);
+                    osc.start(); osc.stop(actx.currentTime + 0.1);
+                }
+            } catch(e) {}
+        }
+
+        function triggerVictory() {
+            gameState.gameFinished = true;
+            playSound('reward');
+            lootScreen.style.display = 'none'; 
+            finalTimeText.innerText = "Tiempo Final: " + formatTime(elapsedTime);
+            victoryScreen.style.display = 'flex';
+        }
+
+        function saveScore() {
+            let name = playerNameInput.value.trim().toUpperCase();
+            if(name === "") name = "ANÓNIMO";
+            
+            let scores = JSON.parse(localStorage.getItem('poposkycraft_scores')) || [];
+            scores.push({ name: name, time: elapsedTime });
+            scores.sort((a, b) => a.time - b.time);
+            scores = scores.slice(0, 5); 
+            localStorage.setItem('poposkycraft_scores', JSON.stringify(scores));
+            
+            updateSideLeaderboard(); 
+            victoryScreen.style.display = 'none';
+            creditsScreen.style.display = 'flex';
+        }
+
+        function initLevel() {
+            if (gameState.currentLevelIndex >= LEVELS.length) {
+                triggerVictory();
+                return;
+            }
+            
+            levelText.innerText = 'NIVEL ' + (gameState.currentLevelIndex + 1);
+            let mapData = LEVELS[gameState.currentLevelIndex];
+            gameState.map = []; gameState.levelComplete = false; gameState.player.isMoving = false;
+            lootScreen.style.display = 'none';
+
+            for (let y = 0; y < GRID_SIZE; y++) {
+                gameState.map[y] = [];
+                for (let x = 0; x < GRID_SIZE; x++) {
+                    let tile = mapData[y][x];
+                    if (tile === 2) {
+                        gameState.player.x = x; gameState.player.y = y; gameState.player.dir = 'down';
+                        gameState.map[y][x] = 0; 
+                    } else if (tile === 4) {
+                        gameState.box.x = x; gameState.box.y = y; gameState.map[y][x] = 0; 
+                    } else {
+                        gameState.map[y][x] = tile;
+                    }
+                }
+            }
+        }
+
+        function showLootScreen() {
+            playSound('reward');
+            let rewardName = REWARDS[gameState.currentLevelIndex] || "RELIQUIA MISTERIOSA";
+            lootText.innerText = ">> " + rewardName + " <<";
+            lootIcon.src = createSwordDataUrl();
+            lootScreen.style.display = 'flex';
+            setTimeout(() => { gameState.currentLevelIndex++; initLevel(); }, 3000);
+        }
+
+        function moveEntity(dx, dy) {
+            if (gameState.levelComplete || isEditorMode || gameState.gameFinished) return;
+            let p = gameState.player;
+            let nPx = p.x + dx; let nPy = p.y + dy;
+            
+            if (dx > 0) p.dir = 'right'; else if (dx < 0) p.dir = 'left';
+            else if (dy > 0) p.dir = 'down'; else if (dy < 0) p.dir = 'up';
+
+            let targetTile = gameState.map[nPy][nPx];
+            if (targetTile === 1) return;
+            if (targetTile === 5) { playSound('death'); initLevel(); return; }
+
+            if (nPx === gameState.box.x && nPy === gameState.box.y) {
+                let nBx = gameState.box.x + dx; let nBy = gameState.box.y + dy;
+                let boxTarget = gameState.map[nBy][nBx];
+                if (boxTarget === 1 || boxTarget === 5) return; 
+
+                gameState.box.x = nBx; gameState.box.y = nBy;
+                if (boxTarget === 3) { gameState.levelComplete = true; showLootScreen(); }
+            }
+            p.x = nPx; p.y = nPy; p.isMoving = true; 
+        }
+
+        function pullBox() {
+            if (gameState.levelComplete || isEditorMode || gameState.gameFinished) return;
+            let p = gameState.player;
+            let targetX = p.x, targetY = p.y;
+            let backX = p.x, backY = p.y;
+
+            if (p.dir === 'up') { targetY--; backY++; }
+            if (p.dir === 'down') { targetY++; backY--; }
+            if (p.dir === 'left') { targetX--; backX++; }
+            if (p.dir === 'right') { targetX++; backX--; }
+
+            if (backX < 0 || backX >= GRID_SIZE || backY < 0 || backY >= GRID_SIZE) return;
+
+            if (targetX === gameState.box.x && targetY === gameState.box.y) {
+                let backTile = gameState.map[backY][backX];
+                if (backTile !== 1 && backTile !== 5) {
+                    playSound('rope');
+                    gameState.ropeAnim = { active: true, timer: performance.now(), targetX: targetX, targetY: targetY };
+                    
+                    gameState.box.x = p.x; 
+                    gameState.box.y = p.y;
+                    
+                    if (gameState.map[p.y][p.x] === 3) {
+                        gameState.levelComplete = true; 
+                        showLootScreen();
+                    }
+                    p.x = backX; p.y = backY;
+                }
+            }
+        }
+
+        function gameLoop(timeStamp) {
+            let delta = timeStamp - lastFrameTime;
+            lastFrameTime = timeStamp;
+
+            if (!gameState.gameFinished && !gameState.levelComplete && !isEditorMode) {
+                elapsedTime += delta;
+                timerDisplay.innerText = formatTime(elapsedTime);
+            }
+            
+            updateAnimations(timeStamp);
+            draw();
+            requestAnimationFrame(gameLoop);
+        }
+
+        function updateAnimations(timeStamp) {
+            if (timeStamp - gameState.animationTimer > 200) {
+                if (gameState.player.isMoving) gameState.player.frame = (gameState.player.frame === 1) ? 2 : 1;
+                else gameState.player.frame = 0;
+                gameState.animationTimer = timeStamp; gameState.player.isMoving = false; 
+            }
+            if (gameState.ropeAnim.active && timeStamp - gameState.ropeAnim.timer > 150) {
+                gameState.ropeAnim.active = false; 
+            }
+        }
+
+        function draw() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            for (let y = 0; y < GRID_SIZE; y++) {
+                for (let x = 0; x < GRID_SIZE; x++) {
+                    let tile = gameState.map[y][x];
+                    let drawX = x * FINAL_TILE; let drawY = y * FINAL_TILE;
+
+                    if (tile === 1) ctx.drawImage(assets.wall, drawX, drawY, FINAL_TILE, FINAL_TILE);
+                    else if (tile === 3) ctx.drawImage(assets.goal, drawX, drawY, FINAL_TILE, FINAL_TILE);
+                    else if (tile === 5) ctx.drawImage(assets.enemy, drawX, drawY, FINAL_TILE, FINAL_TILE);
+                    
+                    if (isEditorMode) {
+                        ctx.strokeStyle = 'rgba(255,255,255,0.1)';
+                        ctx.strokeRect(drawX, drawY, FINAL_TILE, FINAL_TILE);
+                    }
+                }
+            }
+
+            ctx.drawImage(assets.box, gameState.box.x * FINAL_TILE, gameState.box.y * FINAL_TILE, FINAL_TILE, FINAL_TILE);
+            
+            if (gameState.ropeAnim.active) {
+                ctx.beginPath();
+                ctx.moveTo(gameState.player.x * FINAL_TILE + FINAL_TILE/2, gameState.player.y * FINAL_TILE + FINAL_TILE/2);
+                ctx.lineTo(gameState.box.x * FINAL_TILE + FINAL_TILE/2, gameState.box.y * FINAL_TILE + FINAL_TILE/2);
+                ctx.lineWidth = 4; ctx.strokeStyle = '#8b4513'; ctx.stroke();
+            }
+
+            drawPlayer();
+        }
+
+        function drawPlayer() {
+            let p = gameState.player;
+            let spriteY = (p.dir === 'down') ? 0 : (p.dir === 'up') ? 1 : (p.dir === 'left') ? 2 : 3;
+            let spriteX = p.frame * TILE_SIZE;
+            ctx.drawImage(assets.player, spriteX, spriteY * TILE_SIZE, TILE_SIZE, TILE_SIZE, p.x * FINAL_TILE, p.y * FINAL_TILE, FINAL_TILE, FINAL_TILE);
+        }
+
+        // Eventos del Teclado
+        window.addEventListener('keydown', (e) => {
+            if(gameState.gameFinished) return;
+            
+            let dx = 0, dy = 0;
+            let k = e.key.toLowerCase(); 
+            
+            if (k === 'arrowup' || k === 'w') dy = -1;
+            else if (k === 'arrowdown' || k === 's') dy = 1;
+            else if (k === 'arrowleft' || k === 'a') dx = -1;
+            else if (k === 'arrowright' || k === 'd') dx = 1;
+            else if (k === 'r') { initLevel(); return; }
+            else if (k === 'f') { pullBox(); return; }
+            else if (k === 'e') { toggleEditor(); return; }
+            
+            if (isEditorMode) {
+                if (k >= '0' && k <= '5') {
+                    currentBrush = parseInt(k);
+                    brushLbl.innerText = brushNames[currentBrush];
+                } else if (k === 'enter') {
+                    exportLevel();
+                }
+            } else {
+                if (dx !== 0 || dy !== 0) { e.preventDefault(); moveEntity(dx, dy); }
+            }
+        });
+
+        // --- ENLACE DE EVENTOS TÁCTILES PARA EL MANDO MÓVIL ---
+        function attachTouchEvents() {
+            const btnMap = {
+                'btn-up': () => moveEntity(0, -1),
+                'btn-down': () => moveEntity(0, 1),
+                'btn-left': () => moveEntity(-1, 0),
+                'btn-right': () => moveEntity(1, 0),
+                'btn-pull': () => pullBox(),
+                'btn-reset': () => initLevel()
+            };
+
+            for (let [id, action] of Object.entries(btnMap)) {
+                let btn = document.getElementById(id);
+                // Prevenir el comportamiento por defecto (scroll/zoom) en móviles
+                btn.addEventListener('touchstart', (e) => { e.preventDefault(); action(); }, {passive: false});
+                // Soporte para hacer click con el ratón si se redimensiona el navegador en PC
+                btn.addEventListener('mousedown', (e) => { e.preventDefault(); action(); });
+            }
+        }
+
+        function toggleEditor() {
+            isEditorMode = !isEditorMode;
+            editorUi.style.display = isEditorMode ? 'block' : 'none';
+        }
+
+        function paintGrid(e) {
+            if (!isEditorMode) return;
+            const rect = canvas.getBoundingClientRect();
+            
+            // Soporte para toques en el editor en móvil
+            let clientX = e.clientX;
+            let clientY = e.clientY;
+            if (e.touches && e.touches.length > 0) {
+                clientX = e.touches[0].clientX;
+                clientY = e.touches[0].clientY;
+            }
+
+            const x = clientX - rect.left; 
+            const y = clientY - rect.top;
+            
+            // Ajuste por si el canvas está escalado por CSS
+            const scaleX = canvas.width / rect.width;
+            const scaleY = canvas.height / rect.height;
+            
+            const gridX = Math.floor((x * scaleX) / FINAL_TILE); 
+            const gridY = Math.floor((y * scaleY) / FINAL_TILE);
+
+            if (gridX >= 0 && gridX < GRID_SIZE && gridY >= 0 && gridY < GRID_SIZE) {
+                if (currentBrush === 2) { gameState.player.x = gridX; gameState.player.y = gridY; }
+                else if (currentBrush === 4) { gameState.box.x = gridX; gameState.box.y = gridY; }
+                else { gameState.map[gridY][gridX] = currentBrush; }
+            }
+        }
+
+        // Soportar toques en el editor
+        canvas.addEventListener('mousedown', (e) => { isDrawing = true; paintGrid(e); });
+        canvas.addEventListener('mousemove', (e) => { if (isDrawing) paintGrid(e); });
+        window.addEventListener('mouseup', () => { isDrawing = false; });
+        
+        canvas.addEventListener('touchstart', (e) => { e.preventDefault(); isDrawing = true; paintGrid(e); }, {passive: false});
+        canvas.addEventListener('touchmove', (e) => { e.preventDefault(); if (isDrawing) paintGrid(e); }, {passive: false});
+        window.addEventListener('touchend', () => { isDrawing = false; });
+
+        function exportLevel() {
+            let exportMap = [];
+            for(let y = 0; y < GRID_SIZE; y++) { exportMap[y] = [...gameState.map[y]]; }
+            exportMap[gameState.player.y][gameState.player.x] = 2;
+            exportMap[gameState.box.y][gameState.box.x] = 4;
+            
+            let jsonString = JSON.stringify(exportMap);
+            console.log("NUEVO NIVEL GENERADO:\n", jsonString);
+            alert("Nivel copiado a la consola (F12). Abre la consola, cópialo y pégalo en el bloque LEVELS del código.\n\nEstructura:\n" + jsonString);
+        }
+
+        function createStaticSprite(type) {
+            const c = document.createElement('canvas'); c.width = TILE_SIZE; c.height = TILE_SIZE; const cx = c.getContext('2d');
+            if (type === 'wall') { cx.fillStyle = '#2b2b30'; cx.fillRect(0,0,16,16); cx.fillStyle = '#1c1c1f'; cx.fillRect(1,1,14,14); cx.fillStyle = '#3a3a40'; cx.fillRect(2,2,4,4); }
+            else if (type === 'goal') { cx.fillStyle = '#4ae24a'; cx.fillRect(4,4,8,8); }
+            else if (type === 'box') { cx.fillStyle = '#da8631'; cx.fillRect(1,1,14,14); cx.fillStyle = '#a36120'; cx.fillRect(3,3,10,10); cx.fillStyle = '#da8631'; cx.fillRect(5,5,6,6); }
+            else if (type === 'enemy') { cx.fillStyle = '#e24a4a'; cx.beginPath(); cx.moveTo(8,2); cx.lineTo(14,14); cx.lineTo(2,14); cx.fill(); cx.fillStyle = '#800000'; cx.fillRect(6,8,4,4); }
+            return c;
+        }
+
+        function createPlayerSpritesheet() {
+            const c = document.createElement('canvas'); c.width = TILE_SIZE * 3; c.height = TILE_SIZE * 4; const cx = c.getContext('2d');
+            const drawBody = (x, y, dir, frame) => {
+                let off = (frame === 1) ? -1 : (frame === 2) ? 1 : 0; 
+                if(dir === 'up') { cx.fillStyle = '#e0c090'; cx.fillRect(x+5,y+1,6,6); cx.fillStyle = '#3a6fb0'; cx.fillRect(x+4,y+7,8,5); }
+                else { cx.fillStyle = '#ffdbac'; cx.fillRect(x+5,y+1,6,6); cx.fillStyle = '#4f91dc'; cx.fillRect(x+4,y+7,8,5); }
+                if(dir === 'down') { cx.fillStyle = '#000'; cx.fillRect(x+5,y+3,6,2); } 
+                else if(dir === 'left') { cx.fillStyle = '#000'; cx.fillRect(x+5,y+3,3,2); } 
+                else if(dir === 'right') { cx.fillStyle = '#000'; cx.fillRect(x+8,y+3,3,2); }
+                cx.fillStyle = '#2a2a2d'; cx.fillRect(x+4+off,y+12,3,4); cx.fillRect(x+9-off,y+12,3,4); 
+            };
+            for(let f=0; f<3; f++) { drawBody(f*16, 0, 'down', f); drawBody(f*16, 16, 'up', f); drawBody(f*16, 32, 'left', f); drawBody(f*16, 48, 'right', f); }
+            return c;
+        }
+
+        function createSwordDataUrl() {
+            const c = document.createElement('canvas'); c.width = 16; c.height = 16; const cx = c.getContext('2d');
+            cx.fillStyle = '#d1d1d1'; cx.fillRect(7,1,2,10); cx.fillStyle = '#ffffff'; cx.fillRect(7,1,1,10); cx.fillStyle = '#f9a602'; cx.fillRect(5,11,6,2); cx.fillStyle = '#5c4033'; cx.fillRect(7,13,2,2); cx.fillStyle = '#f9a602'; cx.fillRect(6,15,4,1);
+            return c.toDataURL(); 
+        }
+
+        // Inicializar
+        updateSideLeaderboard();
+        attachTouchEvents(); // Activar los controles táctiles
+        
+        requestAnimationFrame((timeStamp) => {
+            lastFrameTime = timeStamp;
+            initLevel(); 
+            gameLoop(timeStamp);
+        });
+    </script>
+</body>
+</html>
