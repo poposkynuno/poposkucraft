@@ -33,6 +33,12 @@
             box-shadow: 0 0 15px rgba(0,0,0,0.5); text-align: left;
         }
         #side-panel h3 { color: #4ae24a; border-bottom: 1px solid #333; padding-bottom: 5px; margin-top: 0; font-size: 16px; text-align: center;}
+        
+        /* Contenedor con Scroll para los Récords */
+        #lista-records { max-height: 300px; overflow-y: auto; }
+        #lista-records::-webkit-scrollbar { width: 8px; }
+        #lista-records::-webkit-scrollbar-thumb { background: #333; border-radius: 4px; }
+        
         #side-leaderboard-list { font-size: 13px; line-height: 1.8; }
         .sb-entry { display: flex; justify-content: space-between; color: #aaa; border-bottom: 1px dashed #333; padding: 3px 0;}
         .sb-empty { text-align: center; color: #555; font-style: italic; margin-top: 20px; }
@@ -53,7 +59,7 @@
         #final-time { color: #fff; font-size: 20px; font-weight: bold; margin-bottom: 20px; }
         #player-name { padding: 8px; background: #222; border: 2px solid #0ff; color: #0ff; font-family: 'Courier New', monospace; font-size: 16px; width: 80%; max-width: 200px; text-align: center; margin-bottom: 10px;}
         
-        .action-btn { background: #0ff; color: #000; border: none; padding: 10px 20px; font-family: 'Courier New', monospace; font-weight: bold; cursor: pointer; transition: 0.2s; margin-top: 10px;}
+        .action-btn { background: #0ff; color: #000; border: none; padding: 10px 20px; font-family: 'Courier New', monospace; font-weight: bold; cursor: pointer; transition: 0.2s; margin-top: 10px; width: 80%; max-width: 220px;}
         .action-btn:hover { background: #fff; }
         .action-btn:disabled { background: #555; color: #888; cursor: not-allowed; border-color: #333; }
         
@@ -101,12 +107,6 @@
             #mobile-controls { display: grid; }
         }
     </style>
-    <style>
-    #lista-records {
-        max-height: 300px;
-        overflow-y: auto;
-    }
-    </style>
 </head>
 <body>
     <div id="game-banner">
@@ -148,7 +148,9 @@
                     <div id="final-time">Tiempo: 00:00.00</div>
                     <input type="text" id="player-name" placeholder="TU NOMBRE AQUÍ" maxlength="10" autocomplete="off">
                     <br>
-                    <button id="save-btn-action" class="action-btn" onclick="window.saveScore()">REGISTRAR TIEMPO</button>
+                    <button id="save-btn-action" class="action-btn" onclick="window.saveScore()">GUARDAR TIEMPO</button>
+                    <!-- El nuevo botón opcional táctico -->
+                    <button id="secret-level-btn" class="action-btn" style="background: #800000; color: #fff; border-color: #f9a602; display: none;" onclick="window.startSecretLevel()">NIVEL EXTREMO (Por la ⭐)</button>
                 </div>
 
                 <div id="credits-screen">
@@ -184,19 +186,19 @@
 
         <div id="side-panel">
             <h3>RÉCORDS GLOBALES</h3>
-            <div id="side-leaderboard-list" id="lista-records">
-                <div class="sb-empty">Conectando al servidor...</div>
+            <div id="lista-records">
+                <div id="side-leaderboard-list">
+                    <div class="sb-empty">Conectando al servidor...</div>
+                </div>
             </div>
         </div>
     </div>
 
-    <!-- TIPO MODULE: Necesario para importar Firebase directamente desde la web -->
+    <!-- TIPO MODULE: Firebase -->
     <script type="module">
-        // Importaciones de Firebase v10
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
         import { getFirestore, collection, addDoc, query, orderBy, limit, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
-        // Tus llaves exactas
         const firebaseConfig = {
             apiKey: "AIzaSyAfO7M9UANfm0MXoRDRSDtB845BtqIul7o",
             authDomain: "poposkycraft-db.firebaseapp.com",
@@ -207,7 +209,6 @@
             measurementId: "G-YJ3FYYGJ91"
         };
 
-        // Inicializar Firebase y la Base de Datos (Firestore)
         const app = initializeApp(firebaseConfig);
         const db = getFirestore(app);
 
@@ -227,6 +228,7 @@
         const playerNameInput = document.getElementById('player-name');
         const sideLeaderboardList = document.getElementById('side-leaderboard-list');
         const saveBtnAction = document.getElementById('save-btn-action');
+        const secretLevelBtn = document.getElementById('secret-level-btn');
         
         const GRID_SIZE = 10;
         const TILE_SIZE = 16; 
@@ -241,6 +243,7 @@
 
         const REWARDS = ["ESPADA LÓGICA", "CASCO TÁCTICO", "ESCUDO DE BRONCE", "BOTAS PESADAS", "AMULETO DE CÓDIGO"];
 
+        // Los 5 niveles base
         const LEVELS = [
             [ [1,1,1,1,1,1,1,1,1,1],[1,0,0,0,0,0,0,0,0,1],[1,0,0,0,0,0,0,0,0,1],[1,0,2,0,4,0,0,3,0,1],[1,0,0,5,5,5,0,0,0,1],[1,0,0,0,0,0,0,0,0,1],[1,0,0,0,0,0,0,0,0,1],[1,0,0,0,0,0,0,0,0,1],[1,0,0,0,0,0,0,0,0,1],[1,1,1,1,1,1,1,1,1,1] ],
             [ [1,1,1,1,1,1,1,1,1,1],[1,0,0,0,0,0,0,0,0,1],[1,0,1,1,1,1,1,0,0,1],[1,0,1,3,0,0,1,0,0,1],[1,0,1,0,5,0,1,0,0,1],[1,0,1,0,4,0,1,0,0,1],[1,0,0,0,0,2,0,0,0,1],[1,0,0,0,0,0,0,0,0,1],[1,0,0,0,0,0,0,0,0,1],[1,1,1,1,1,1,1,1,1,1] ],
@@ -248,6 +251,9 @@
             [ [1,1,1,1,1,1,1,1,1,1],[1,0,0,0,0,0,0,0,0,1],[1,0,1,1,1,1,1,1,0,1],[1,0,1,3,0,0,0,1,0,1],[1,0,1,1,0,0,0,1,0,1],[1,0,0,0,0,0,4,2,0,1],[1,0,1,1,1,1,1,1,0,1],[1,0,0,0,0,0,0,0,0,1],[1,0,0,0,0,0,0,0,0,1],[1,1,1,1,1,1,1,1,1,1] ],
             [ [1,1,1,1,1,1,1,1,1,1],[1,0,0,0,0,0,0,0,0,1],[1,0,1,1,1,3,1,1,0,1],[1,0,1,5,0,0,0,1,0,1],[1,0,1,0,5,5,0,1,0,1],[1,0,0,0,0,4,0,1,0,1],[1,0,1,1,1,2,1,1,0,1],[1,0,0,0,0,0,0,0,0,1],[1,0,0,0,0,0,0,0,0,1],[1,1,1,1,1,1,1,1,1,1] ]
         ];
+
+        // El Nivel Secreto de dificultad extrema
+        const EXTREME_LEVEL = [ [1,1,1,1,1,1,1,1,1,1],[1,3,0,5,0,0,5,0,0,1],[1,1,0,1,1,0,1,1,0,1],[1,5,0,0,0,0,0,5,0,1],[1,0,0,1,1,1,1,0,0,1],[1,0,5,0,4,0,5,0,5,1],[1,0,1,1,1,1,1,0,1,1],[1,2,0,0,0,5,0,0,0,1],[1,1,1,1,1,1,1,1,1,1] ];
 
         let gameState = {
             currentLevelIndex: 0, map: [], 
@@ -260,6 +266,7 @@
         
         let elapsedTime = 0;
         let lastFrameTime = performance.now();
+        let isHardcoreMode = false; // Variable para saber si está en el nivel extremo
         
         function formatTime(ms) {
             let totalSeconds = Math.floor(ms / 1000);
@@ -274,9 +281,8 @@
         let isDrawing = false;
         const brushNames = ["Suelo (0)", "Pared (1)", "Jugador (2)", "Meta (3)", "Caja (4)", "Enemigo (5)"];
 
-        // --- SISTEMA DE CLASIFICATORIA GLOBAL (FIREBASE) ---
+        // --- SISTEMA DE CLASIFICATORIA GLOBAL (CON FILTRO DE DUPLICADOS) ---
         function initGlobalLeaderboard() {
-            // Escucha activa: Cada vez que alguien guarde, esta lista se actualiza sola para todos
             const q = query(collection(db, "leaderboard"), orderBy("time", "asc"), limit(100));
             onSnapshot(q, (snapshot) => {
                 sideLeaderboardList.innerHTML = '';
@@ -287,21 +293,28 @@
                 }
                 
                 let index = 1;
+                let seenNames = new Set(); // Para bloquear nombres repetidos
+                
                 snapshot.forEach((doc) => {
                     let score = doc.data();
-                    let div = document.createElement('div');
-                    div.className = 'sb-entry';
-                    
-                    // Asignación de color dorado para el Top 7 y cyan para el resto
-                    let colorTexto = (index <= 7) ? "gold" : "#0ff";
-                    
-                    div.innerHTML = `<span style="color: ${colorTexto}; font-weight: bold;">#${index} ${score.name}</span> <span>${formatTime(score.time)}</span>`;
-                    sideLeaderboardList.appendChild(div);
-                    index++;
+                    let normalizedName = score.name.trim().toUpperCase();
+
+                    // LÓGICA DE DEDUPLICACIÓN: Solo mostramos si el nombre NO está en el Set
+                    if (!seenNames.has(normalizedName)) {
+                        seenNames.add(normalizedName); // Lo marcamos como visto
+
+                        let div = document.createElement('div');
+                        div.className = 'sb-entry';
+                        let colorTexto = (index <= 7) ? "gold" : "#0ff";
+                        
+                        div.innerHTML = `<span style="color: ${colorTexto}; font-weight: bold;">#${index} ${score.name}</span> <span>${formatTime(score.time)}</span>`;
+                        sideLeaderboardList.appendChild(div);
+                        index++;
+                    }
                 });
             }, (error) => {
                 console.error("Error leyendo Firebase:", error);
-                sideLeaderboardList.innerHTML = '<div class="sb-empty" style="color:#e24a4a;">Error de conexión. Revisa las reglas de Firestore.</div>';
+                sideLeaderboardList.innerHTML = '<div class="sb-empty" style="color:#e24a4a;">Error de conexión. Revisa Firestore.</div>';
             });
         }
 
@@ -336,7 +349,6 @@
             lootScreen.style.display = 'none'; 
             finalTimeText.innerText = "Tiempo Final: " + formatTime(elapsedTime);
             
-            // Validación de NEW RECORD si el tiempo es menor a 20 segundos (20000 milisegundos)
             if (elapsedTime < 20000) {
                 document.getElementById('new-record-alert').style.display = 'block';
             } else {
@@ -344,43 +356,71 @@
             }
 
             victoryScreen.style.display = 'flex';
+            
+            // Si acaba de terminar los 5 niveles base, le damos la opción de sufrir por la estrella
+            if (!isHardcoreMode && gameState.currentLevelIndex === 5) {
+                secretLevelBtn.style.display = 'inline-block';
+            } else {
+                secretLevelBtn.style.display = 'none';
+            }
         }
 
-        // GUARDADO GLOBAL EN FIREBASE (Se expone al window para que el botón HTML lo encuentre)
+        // Lanza el nivel extremo y reactiva el temporizador
+        window.startSecretLevel = function() {
+            isHardcoreMode = true;
+            gameState.gameFinished = false;
+            victoryScreen.style.display = 'none';
+            initLevel(); 
+        }
+
         window.saveScore = async function() {
             let name = playerNameInput.value.trim().toUpperCase();
             if(name === "") name = "ANÓNIMO";
             
+            // Recompensa visual: La estrella de dominio táctico
+            if (isHardcoreMode) { name += " ⭐"; }
+            
             saveBtnAction.innerText = "GUARDANDO...";
             saveBtnAction.disabled = true;
+            secretLevelBtn.style.display = 'none';
 
             try {
-                // Inyectamos el documento directamente a la colección "leaderboard"
                 await addDoc(collection(db, "leaderboard"), {
                     name: name,
                     time: elapsedTime,
                     timestamp: Date.now()
                 });
                 
-                // Si tuvo éxito, pasamos a los créditos
                 victoryScreen.style.display = 'none';
                 creditsScreen.style.display = 'flex';
             } catch (e) {
                 console.error("Error al guardar en Firebase: ", e);
-                alert("Error de red al guardar el tiempo. Asegúrate de haber puesto Firestore en Modo Prueba.");
+                alert("Error de red al guardar el tiempo.");
                 saveBtnAction.innerText = "REINTENTAR";
                 saveBtnAction.disabled = false;
             }
         }
 
         function initLevel() {
-            if (gameState.currentLevelIndex >= LEVELS.length) {
+            // Evaluamos las condiciones de victoria dependiendo del modo
+            if (!isHardcoreMode && gameState.currentLevelIndex >= 5) {
+                triggerVictory();
+                return;
+            }
+            if (isHardcoreMode && gameState.currentLevelIndex >= 6) {
                 triggerVictory();
                 return;
             }
             
-            levelText.innerText = 'NIVEL ' + (gameState.currentLevelIndex + 1);
-            let mapData = LEVELS[gameState.currentLevelIndex];
+            let mapData = [];
+            if (gameState.currentLevelIndex === 5 && isHardcoreMode) {
+                levelText.innerText = 'NIVEL EXTREMO';
+                mapData = EXTREME_LEVEL;
+            } else {
+                levelText.innerText = 'NIVEL ' + (gameState.currentLevelIndex + 1);
+                mapData = LEVELS[gameState.currentLevelIndex];
+            }
+            
             gameState.map = []; gameState.levelComplete = false; gameState.player.isMoving = false;
             lootScreen.style.display = 'none';
 
@@ -620,12 +660,24 @@
             alert("Nivel copiado a la consola (F12). Abre la consola, cópialo y pégalo en el bloque LEVELS del código.\n\nEstructura:\n" + jsonString);
         }
 
+        // GENERACIÓN DE LOS SPRITES POR CÓDIGO
         function createStaticSprite(type) {
             const c = document.createElement('canvas'); c.width = TILE_SIZE; c.height = TILE_SIZE; const cx = c.getContext('2d');
-            if (type === 'wall') { cx.fillStyle = '#2b2b30'; cx.fillRect(0,0,16,16); cx.fillStyle = '#1c1c1f'; cx.fillRect(1,1,14,14); cx.fillStyle = '#3a3a40'; cx.fillRect(2,2,4,4); }
-            else if (type === 'goal') { cx.fillStyle = '#4ae24a'; cx.fillRect(4,4,8,8); }
-            else if (type === 'box') { cx.fillStyle = '#da8631'; cx.fillRect(1,1,14,14); cx.fillStyle = '#a36120'; cx.fillRect(3,3,10,10); cx.fillStyle = '#da8631'; cx.fillRect(5,5,6,6); }
-            else if (type === 'enemy') { cx.fillStyle = '#e24a4a'; cx.beginPath(); cx.moveTo(8,2); cx.lineTo(14,14); cx.lineTo(2,14); cx.fill(); cx.fillStyle = '#800000'; cx.fillRect(6,8,4,4); }
+            if (type === 'wall') { 
+                cx.fillStyle = '#2b2b30'; cx.fillRect(0,0,16,16); cx.fillStyle = '#1c1c1f'; cx.fillRect(1,1,14,14); cx.fillStyle = '#3a3a40'; cx.fillRect(2,2,4,4); 
+            } else if (type === 'goal') { 
+                cx.fillStyle = '#4ae24a'; cx.fillRect(4,4,8,8); 
+            } else if (type === 'box') { 
+                cx.fillStyle = '#da8631'; cx.fillRect(1,1,14,14); cx.fillStyle = '#a36120'; cx.fillRect(3,3,10,10); cx.fillStyle = '#da8631'; cx.fillRect(5,5,6,6); 
+            } else if (type === 'enemy') { 
+                // SPRITE ACTUALIZADO: Púas de metal
+                cx.fillStyle = '#1a1a1c'; cx.fillRect(0, 12, 16, 4); 
+                cx.fillStyle = '#7a7a7a'; cx.beginPath(); cx.moveTo(4, 2); cx.lineTo(7, 12); cx.lineTo(1, 12); cx.fill();
+                cx.fillStyle = '#a0a0a0'; cx.beginPath(); cx.moveTo(4, 2); cx.lineTo(5, 12); cx.lineTo(3, 12); cx.fill();
+                cx.fillStyle = '#7a7a7a'; cx.beginPath(); cx.moveTo(12, 2); cx.lineTo(15, 12); cx.lineTo(9, 12); cx.fill();
+                cx.fillStyle = '#a0a0a0'; cx.beginPath(); cx.moveTo(12, 2); cx.lineTo(13, 12); cx.lineTo(11, 12); cx.fill();
+                cx.fillStyle = '#800000'; cx.fillRect(3, 2, 2, 2); cx.fillRect(11, 2, 2, 2); // Sangre en la punta
+            }
             return c;
         }
 
