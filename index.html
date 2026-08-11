@@ -272,7 +272,7 @@
         // --- SISTEMA DE CLASIFICATORIA GLOBAL (FIREBASE) ---
         function initGlobalLeaderboard() {
             // Escucha activa: Cada vez que alguien guarde, esta lista se actualiza sola para todos
-            const q = query(collection(db, "leaderboard"), orderBy("time", "asc"), limit(5));
+            const q = query(collection(db, "leaderboard"), orderBy("time", "asc"), limit(100));
             onSnapshot(q, (snapshot) => {
                 sideLeaderboardList.innerHTML = '';
                 
