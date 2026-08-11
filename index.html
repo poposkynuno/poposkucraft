@@ -35,7 +35,6 @@
         #side-panel h3 { color: #4ae24a; border-bottom: 1px solid #333; padding-bottom: 5px; margin-top: 0; font-size: 16px; text-align: center;}
         #side-leaderboard-list { font-size: 13px; line-height: 1.8; }
         .sb-entry { display: flex; justify-content: space-between; color: #aaa; border-bottom: 1px dashed #333; padding: 3px 0;}
-        .sb-entry span:first-child { color: #0ff; font-weight: bold; }
         .sb-empty { text-align: center; color: #555; font-style: italic; margin-top: 20px; }
 
         #game-container { position: relative; max-width: 100%; }
@@ -107,10 +106,9 @@
         max-height: 300px;
         overflow-y: auto;
     }
-</style>
+    </style>
 </head>
 <body>
-}
     <div id="game-banner">
         <h1>POPOSKYCRAFT</h1>
         <p>Prototipo Experimental v1.2 - Global Net</p>
@@ -145,6 +143,7 @@
                 </div>
 
                 <div id="victory-screen">
+                    <h3 id="new-record-alert" style="display: none; color: gold; text-shadow: 0 0 10px gold; margin: 0 0 10px 0; font-size: 24px; text-transform: uppercase;">¡NEW RECORD! 🏆</h3>
                     <h2>¡SISTEMA SUPERADO!</h2>
                     <div id="final-time">Tiempo: 00:00.00</div>
                     <input type="text" id="player-name" placeholder="TU NOMBRE AQUÍ" maxlength="10" autocomplete="off">
@@ -185,7 +184,7 @@
 
         <div id="side-panel">
             <h3>RÉCORDS GLOBALES</h3>
-            <div id="side-leaderboard-list">
+            <div id="side-leaderboard-list" id="lista-records">
                 <div class="sb-empty">Conectando al servidor...</div>
             </div>
         </div>
@@ -292,7 +291,11 @@
                     let score = doc.data();
                     let div = document.createElement('div');
                     div.className = 'sb-entry';
-                    div.innerHTML = `<span>#${index} ${score.name}</span> <span>${formatTime(score.time)}</span>`;
+                    
+                    // Asignación de color dorado para el Top 7 y cyan para el resto
+                    let colorTexto = (index <= 7) ? "gold" : "#0ff";
+                    
+                    div.innerHTML = `<span style="color: ${colorTexto}; font-weight: bold;">#${index} ${score.name}</span> <span>${formatTime(score.time)}</span>`;
                     sideLeaderboardList.appendChild(div);
                     index++;
                 });
@@ -332,6 +335,14 @@
             playSound('reward');
             lootScreen.style.display = 'none'; 
             finalTimeText.innerText = "Tiempo Final: " + formatTime(elapsedTime);
+            
+            // Validación de NEW RECORD si el tiempo es menor a 20 segundos (20000 milisegundos)
+            if (elapsedTime < 20000) {
+                document.getElementById('new-record-alert').style.display = 'block';
+            } else {
+                document.getElementById('new-record-alert').style.display = 'none';
+            }
+
             victoryScreen.style.display = 'flex';
         }
 
